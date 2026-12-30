@@ -26,7 +26,7 @@ Ported directly from [Arthur-Ficial/translate](https://github.com/Arthur-Ficial/
 
 ## 🚀 Key Features
 
-- **100% On-Device & Deterministic**: Powered by Apple Silicon neural translation models on macOS Tahoe (macOS 26+). No external cloud calls, no API keys, no telemetry, no LLM hallucinations.
+- **100% On-Device & Deterministic**: Powered by Apple Silicon neural translation models on macOS Tahoe (macOS 26+). No external cloud calls, no API keys, no telemetry, no LLM hallucinations. (The one exception to "no LLMs" and "same output" is the opt-in `--quality high` mode, which uses on-device Apple Intelligence; see [Quality](#quality).)
 - **Smart Markdown & Code Masking**: Automatically shields inline backticks, multi-line fenced code blocks, email addresses, and URLs from translation corruption.
 - **Multi-Dialect HTTP API Gateway**:
   - **DeepL API**: `POST /v2/translate`, `GET /v2/languages`
@@ -43,6 +43,9 @@ Ported directly from [Arthur-Ficial/translate](https://github.com/Arthur-Ficial/
 # Basic translation
 translate --to es "Good morning, how are you?"
 
+# Higher-fluency Apple Intelligence translation (macOS 26.4+)
+translate --to en --quality high < final-draft.txt
+
 # Detect language only
 translate --detect-only "Bonjour tout le monde"
 
@@ -56,6 +59,20 @@ translate --to fr --preserve-newlines < document.md
 # Start HTTP server
 translate --serve --port 8080
 ```
+
+---
+
+## 🎚️ Quality
+
+`--quality <low|high>` selects the translation strategy:
+
+- **`low`** (default): uses Apple's deterministic `lowLatency` models.
+- **`high`**: uses Apple Intelligence `highFidelity` (macOS 26.4+) for more fluent output. It stays 100% on-device, but:
+  - it is roughly an order of magnitude slower than `low`;
+  - it is generative, so the same input is **not guaranteed to produce byte-identical output** across runs;
+  - it requires Apple Intelligence to be enabled. Without it, Apple silently falls back to the `lowLatency` models; `translate` detects this and prints a warning on stderr (even with `--quiet`).
+
+`--quality` also applies to `--install`, `--installed`, `--available`, and `--serve`.
 
 ---
 

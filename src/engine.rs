@@ -1,6 +1,6 @@
 use crate::error::TranslateError;
 use crate::masker::TranslationMasker;
-use crate::types::{normalize_language_code, PairStatus, SUPPORTED_LANGUAGES};
+use crate::types::{normalize_language_code, PairStatus, Quality, SUPPORTED_LANGUAGES};
 use async_trait::async_trait;
 use std::io::Write;
 use std::path::PathBuf;
@@ -34,10 +34,15 @@ pub trait Translating: std::fmt::Debug + Send + Sync {
 #[derive(Debug, Clone)]
 pub struct AppleTranslator {
     bridge_path: Option<PathBuf>,
+    quality: Quality,
 }
 
 impl AppleTranslator {
     pub fn new() -> Self {
+        Self::with_quality(Quality::Low)
+    }
+
+    pub fn with_quality(quality: Quality) -> Self {
         let mut path = None;
 
         // 1. Check compile-time environment variable from build.rs
@@ -68,12 +73,41 @@ impl AppleTranslator {
             }
         }
 
-        Self { bridge_path: path }
+        Self {
+            bridge_path: path,
+            quality,
+        }
+    }
+
+    pub fn quality(&self) -> Quality {
+        self.quality
+    }
+
+    /// Returns a human-readable reason why `--quality high` will silently
+    /// fall back to `lowLatency` models, or `None` if `highFidelity` is available.
+    pub fn high_fidelity_fallback_reason(&self) -> Option<String> {
+        let Some(p) = self.bridge_path.as_ref() else {
+            return Some("Apple Translation bridge is unavailable".to_string());
+        };
+        let Ok(out) = Command::new(p).arg("fallback-reason").output() else {
+            return Some("failed to query Apple Intelligence availability".to_string());
+        };
+        if !out.status.success() {
+            return Some("failed to query Apple Intelligence availability".to_string());
+        }
+        let reason = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if reason.is_empty() {
+            None
+        } else {
+            Some(reason)
+        }
     }
 
     fn bridge_cmd(&self) -> Option<Command> {
         let p = self.bridge_path.as_ref()?;
-        Some(Command::new(p))
+        let mut cmd = Command::new(p);
+        cmd.args(["--quality", self.quality.as_str()]);
+        Some(cmd)
     }
 }
 

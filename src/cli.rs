@@ -5,7 +5,7 @@ use crate::output::{render_records, OutputWriter};
 use crate::server::{create_router, ServerState};
 use crate::stream::StreamProcessor;
 use crate::types::{
-    is_language_supported, normalize_language_code, parse_language_hints, OutputFormat,
+    is_language_supported, normalize_language_code, parse_language_hints, OutputFormat, Quality,
     TranslationRecord, SUPPORTED_LANGUAGES,
 };
 use clap::Parser;
@@ -53,6 +53,10 @@ pub struct Cli {
     #[arg(long = "no-install")]
     pub no_install: bool,
 
+    /// Translation quality: low (default, deterministic lowLatency) or high (Apple Intelligence highFidelity, macOS 26.4+; slower, output may vary between runs)
+    #[arg(long = "quality", value_enum, default_value_t = Quality::Low)]
+    pub quality: Quality,
+
     /// Comma-separated hints for language detection (e.g. "en,es,fr")
     #[arg(long = "langs")]
     pub langs: Option<String>,
@@ -94,7 +98,12 @@ pub struct Cli {
 }
 
 pub async fn run_cli(cli: Cli) -> Result<(), TranslateError> {
-    let translator = Arc::new(AppleTranslator::new());
+    let translator = Arc::new(AppleTranslator::with_quality(cli.quality));
+    if cli.quality == Quality::High {
+        if let Some(reason) = translator.high_fidelity_fallback_reason() {
+            eprintln!("translate: warning: --quality high falls back to lowLatency models: {reason}");
+        }
+    }
     let hints = parse_language_hints(cli.langs.as_deref());
 
     // 1. Handle HTTP Server mode

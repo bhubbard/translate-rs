@@ -14,6 +14,28 @@ impl Default for OutputFormat {
     }
 }
 
+/// Translation strategy selector.
+///
+/// `Low` (default) uses the deterministic `lowLatency` models.
+/// `High` opts into Apple Intelligence `highFidelity` (macOS 26.4+), which is
+/// slower and not guaranteed to be byte-identical across runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, clap::ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Quality {
+    #[default]
+    Low,
+    High,
+}
+
+impl Quality {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Quality::Low => "low",
+            Quality::High => "high",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PairStatus {
